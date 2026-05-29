@@ -22,6 +22,16 @@
 - `#删除stoken` / `#删除sk`：删除当前保存的 `stoken`
 - `getRefreshedCookieAndStoken(userId)`：为其他插件提供刷新后的 Cookie 与 stoken 数据
 
+## 安装方法
+
+在 Yunzai 目录下执行：
+
+```bash
+git clone https://github.com/CGangel/miyoushe-lite-plugin.git ./plugins/miyoushe-lite-plugin/
+```
+
+安装完成后重启 TRSS-Yunzai。
+
 ## 使用方法
 
 1. 将插件目录放在 `plugins/miyoushe-lite-plugin`。
