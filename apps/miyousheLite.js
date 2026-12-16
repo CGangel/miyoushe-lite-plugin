@@ -1,6 +1,7 @@
 import plugin from "../../../lib/plugins/plugin.js"
 import GenshinUser from "../../genshin/model/user.js"
 import MiyousheLogin, { QR_VISIBLE_SECONDS } from "../model/miyousheLogin.js"
+import { buildQrSvg } from "../model/qrCode.js"
 import User from "../model/user.js"
 import store from "../model/stokenStore.js"
 import utils from "../model/utils.js"
@@ -72,10 +73,11 @@ export class miyousheLite extends plugin {
     if (!res?.data) return true
 
     const msg = [segment.at(this.e.user_id), "\n请扫码以完成绑定\n"]
+    const qrSvg = buildQrSvg(res.data.url)
     const qrImage = await this.e.runtime?.render(
       PLUGIN_KEY,
       "qrCode/index",
-      { url: res.data.url },
+      { url: res.data.url, qrSvg },
       { retType: "base64" },
     )
     msg.push(qrImage || res.data.url)
