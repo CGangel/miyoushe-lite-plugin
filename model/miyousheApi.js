@@ -8,6 +8,7 @@ import mys from "./mysTool.js"
 const _path = process.cwd()
 const DEVICE_ID = utils.randomString(32).toUpperCase()
 const DEVICE_NAME = utils.randomString(lodash.random(1, 10))
+const LIFECYCLE_ID = crypto.randomBytes(5).toString("hex")
 let HttpsProxyAgent = ""
 
 export default class MiyousheApi {
@@ -111,6 +112,18 @@ export default class MiyousheApi {
         url: `${mys.pass_api}/account/auth/api/getLTokenBySToken`,
         query: `${data?.cookies?.replace(/;/g, "&")}`,
       },
+      exchange: {
+        url: `${mys.pass_api}/account/ma-cn-session/app/exchange`,
+        body: {
+          dst_token_type: data.dstTokenType,
+          src_token: {
+            token: data.token,
+            token_type: 1,
+          },
+          mid: data.mid,
+        },
+        types: "exchange",
+      },
       microggVl: {
         url: "https://challenge.minigg.cn/manual/",
         query: `callback=${data.challenge}`,
@@ -143,18 +156,6 @@ export default class MiyousheApi {
         },
         types: "pass",
       },
-      exchange: {
-        url: `${mys.pass_api}/account/ma-cn-session/app/exchange`,
-        body: {
-          src_token: {
-            token: data.token,
-            token_type: 1,
-          },
-          mid: data.mid,
-          dst_token_type: 2,
-        },
-        types: "pass",
-      },
       getCookieAccountInfoByGameToken: {
         url: `${mys.web_api}/auth/api/getCookieAccountInfoByGameToken`,
         query: `account_id=${data.uid}&game_token=${data.token}`,
@@ -177,7 +178,7 @@ export default class MiyousheApi {
           "accept-language": "zh-CN,zh;q=0.9,ja-JP;q=0.8,ja;q=0.7,en-US;q=0.6,en;q=0.5",
           "x-rpc-device_id": DEVICE_ID,
           "User-Agent": `Mozilla/5.0 (iPhone; CPU iPhone OS 14_0_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) miHoYoBBS/${mys.APP_VERSION}`,
-          Referer: board.getReferer(),
+          Referer: board?.getReferer?.(),
           Host: "api-takumi.mihoyo.com",
           "x-rpc-channel": "appstore",
           "x-rpc-app_version": mys.APP_VERSION,
@@ -246,6 +247,23 @@ export default class MiyousheApi {
             Host: "api-os-takumi.mihoyo.com",
             "x-rpc-channel": "hoyolab",
           }
+        }
+        break
+      case "exchange":
+        header = {
+          "content-type": "application/json",
+          DS: this.getDs2("", body, mys.passSalt),
+          "User-Agent": "okhttp/4.9.3",
+          "x-rpc-app_version": mys.mhyVersion,
+          "x-rpc-client_type": "2",
+          "x-rpc-app_id": "bll8iq97cem8",
+          "x-rpc-device_id": DEVICE_ID,
+          "x-rpc-device_name": DEVICE_NAME,
+          "x-rpc-device_model": utils.randomString(16),
+          "x-rpc-game_biz": "bbs_cn",
+          "x-rpc-sdk_version": mys.passVersion,
+          "x-rpc-account_version": mys.passVersion,
+          "x-rpc-lifecycle_id": LIFECYCLE_ID,
         }
         break
       case "pass":

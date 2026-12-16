@@ -12,7 +12,7 @@
 
 - `#扫码登录` / `#二维码登录`：使用米游社扫码获取并绑定 `stoken` 与 `ck`
 - `#账号密码登录`：私聊按提示发送账号密码，完成登录并绑定
-- 私聊发送 `stuid=...;stoken=...;ltoken=...;`：手动绑定 `stoken`
+- 私聊发送 `stuid=...;stoken=...;mid=...;ltoken=...;`：手动绑定 `stoken`
 - 私聊发送包含 `login_ticket` 的 Cookie：自动换取并保存 `stoken`
 - `#刷新ck` / `#更新ck`：使用已保存的 `stoken` 刷新并绑定 Cookie
 - `#获取ck`：私聊导出刷新后的 Cookie
@@ -38,7 +38,7 @@ git clone https://github.com/CGangel/miyoushe-lite-plugin.git ./plugins/miyoushe
 2. 重启 TRSS-Yunzai。
 3. 发送 `#扫码登录`，使用米游社扫码完成绑定。
 4. 如需账号密码登录，私聊发送 `#账号密码登录`，再按提示发送 `账号xxx,密码xxx`。
-5. 如需手动绑定，私聊直接发送 `stuid=...;stoken=...;ltoken=...;`。
+5. 如需手动绑定，私聊直接发送 `stuid=...;stoken=...;mid=...;ltoken=...;`。
 6. Cookie 失效后可发送 `#刷新ck` 自动刷新并重新绑定，或私聊发送 `#获取ck` 导出 Cookie。
 7. 如需更新抽卡记录，发送 `#更新抽卡记录`；如只需要链接，私聊发送 `#获取抽卡记录` 或 `#导出抽卡记录`。
 

@@ -67,6 +67,22 @@ export async function getCookieMap(cookie = "") {
   return cookieMap
 }
 
+export function buildCookieV2({ stuid, mid, ltoken, cookieToken }) {
+  return [
+    ["cookie_token_v2", cookieToken],
+    ["account_mid_v2", mid],
+    ["account_id_v2", stuid],
+    ["ltoken_v2", ltoken],
+    ["ltmid_v2", mid],
+    ["ltuid_v2", stuid],
+    ["account_id", stuid],
+    ["ltuid", stuid],
+  ]
+    .filter(([, value]) => value)
+    .map(([key, value]) => `${key}=${value};`)
+    .join("")
+}
+
 export function getServer(uid) {
   switch (String(uid)[0]) {
     case "1":
@@ -133,6 +149,7 @@ export default {
   redisGet,
   redisSet,
   getCookieMap,
+  buildCookieV2,
   getServer,
   recallMsg,
   replyMake,

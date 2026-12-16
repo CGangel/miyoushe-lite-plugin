@@ -73,37 +73,35 @@ export default class MiyousheLogin {
     const stoken = tokenData?.token
     const stuid = res.data?.user_info?.aid || res.data?.user_info?.uid || res.data?.user_info?.account_id
     const mid = res.data?.user_info?.mid
-    if (!stoken || !stuid) {
-      await this.e.reply("扫码登录返回信息不完整，未能获取stoken", true)
+    if (!stoken || !stuid || !mid) {
+      await this.e.reply("扫码登录返回信息不完整，未能获取 stoken/mid", true)
       return false
     }
 
-    const stokenCookie = [`stuid=${stuid}`, `stoken=${stoken}`, mid ? `mid=${mid}` : ""]
-      .filter(Boolean)
-      .join(";") + ";"
-    const ltokenRes = await this.user.getData("getLtoken", { cookies: stokenCookie }, false)
     const ltoken =
-      this.pickToken(res.data?.tokens, ["ltoken", "ltoken_v2"])?.token ||
-      ltokenRes?.data?.ltoken ||
-      ltokenRes?.data?.token?.token
-
-    let cookies = `uid=${stuid}&stoken=${stoken}`
-    if (mid) cookies += `&mid=${mid}`
-    const ck = await this.user.getData("bbsGetCookie", { cookies }, false)
-    if (!ltoken || !ck?.data?.cookie_token) {
-      await this.e.reply(`获取ck失败：${ck?.message || ltokenRes?.message || "接口返回为空"}`, true)
+      (await this.exchangeToken(stoken, mid, 2)) ||
+      this.pickToken(res.data?.tokens, ["ltoken_v2", "ltoken"])?.token
+    const cookieToken = await this.exchangeToken(stoken, mid, 4)
+    if (!ltoken || !cookieToken) {
+      await this.e.reply("获取ck失败：未能通过 exchange 换取 ltoken 或 cookie_token", true)
       return false
     }
 
     return {
-      cookie: `ltoken=${ltoken};ltuid=${stuid};cookie_token=${ck.data.cookie_token};account_id=${stuid};`,
-      cookieToken: ck.data.cookie_token,
+      cookie: utils.buildCookieV2({ stuid, mid, ltoken, cookieToken }),
+      cookieToken,
       stuid,
       stoken,
       ltoken,
       mid,
       stokenText: `stoken=${stoken};stuid=${stuid};ltoken=${ltoken};${mid ? `mid=${mid};` : ""}`,
     }
+  }
+
+  async exchangeToken(stoken, mid, dstTokenType) {
+    if (!stoken || !mid) return ""
+    const res = await this.user.getData("exchange", { token: stoken, mid, dstTokenType }, false)
+    return res?.data?.token?.token || ""
   }
 
   pickToken(tokens = [], names = []) {
@@ -193,20 +191,25 @@ export default class MiyousheLogin {
     }
 
     const stoken = res.data.token.token
-    const stuid = res.data.user_info.aid
+    const stuid = res.data.user_info.aid || res.data.user_info.uid || res.data.user_info.account_id
     const mid = res.data.user_info.mid
     const cookies = `stoken=${stoken}&mid=${mid}`
-    const cookieToken = await this.user.getData("bbsGetCookie", { cookies })
-    const ltokenRes = await this.user.getData("getLtoken", { cookies }, false)
-    utils.log("mark", `[米哈游登录] ${JSON.stringify(cookieToken)}`)
-    const ltoken = ltokenRes?.data?.ltoken || ltokenRes?.data?.token?.token
-    if (!cookieToken?.data?.cookie_token || !ltoken) {
-      await this.e.reply(`获取ck失败：${cookieToken?.message || ltokenRes?.message || "接口返回为空"}`, true)
+    let ltoken = await this.exchangeToken(stoken, mid, 2)
+    let cookieToken = await this.exchangeToken(stoken, mid, 4)
+    if (!ltoken || !cookieToken) {
+      const legacyLtoken = await this.user.getData("getLtoken", { cookies }, false)
+      const legacyCookie = await this.user.getData("bbsGetCookie", { cookies }, false)
+      ltoken = ltoken || legacyLtoken?.data?.ltoken || legacyLtoken?.data?.token?.token
+      cookieToken = cookieToken || legacyCookie?.data?.cookie_token
+      utils.log("mark", `[米哈游登录] legacy 换取结果 ${JSON.stringify({ legacyLtoken, legacyCookie })}`)
+    }
+    if (!ltoken || !cookieToken) {
+      await this.e.reply("获取ck失败：未能换取 ltoken 或 cookie_token", true)
       return false
     }
     return {
-      cookie: `ltoken=${ltoken};ltuid=${stuid};cookie_token=${cookieToken.data.cookie_token};account_id=${stuid};`,
-      cookieToken: cookieToken.data.cookie_token,
+      cookie: utils.buildCookieV2({ stuid, mid, ltoken, cookieToken }),
+      cookieToken,
       stuid,
       stoken,
       ltoken,

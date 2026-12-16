@@ -289,7 +289,7 @@ export class miyousheLite extends plugin {
         "【米游社Lite帮助】",
         "【#扫码登录】使用米游社扫码获取并绑定 stoken/ck",
         "【#账号密码登录】私聊按提示发送账号密码",
-        "私聊发送【stuid=...;stoken=...;ltoken=...;】可手动绑定 stoken",
+        "私聊发送【stuid=...;stoken=...;mid=...;ltoken=...;】可手动绑定 stoken",
         "私聊发送包含【login_ticket】的 Cookie 可自动换取 stoken",
         "【#刷新ck】刷新并绑定失效 Cookie；【#获取ck】私聊导出 Cookie",
         "【#更新抽卡记录】生成 authkey 并更新原神抽卡记录；【#获取抽卡记录】私聊导出抽卡链接",

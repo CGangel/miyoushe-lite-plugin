@@ -2,7 +2,7 @@ import MiyousheApi from "./miyousheApi.js"
 import store from "./stokenStore.js"
 import utils from "./utils.js"
 
-const QUERY_GAMES = ["崩坏星穹铁道", "原神"]
+const QUERY_GAMES = ["崩坏星穹铁道", "原神", "绝区零"]
 
 export default class User {
   constructor(e = {}) {
@@ -55,6 +55,12 @@ export default class User {
     return authkeyrow.data.authkey
   }
 
+  async exchangeToken(stoken, mid, dstTokenType) {
+    if (!stoken || !mid) return ""
+    const res = await this.getData("exchange", { token: stoken, mid, dstTokenType }, false)
+    return res?.data?.token?.token || ""
+  }
+
   async saveCredential(credential, options = {}) {
     const stuid = credential.stuid
     const stoken = credential.stoken
@@ -66,24 +72,16 @@ export default class User {
       await this.e.reply("绑定Stoken失败，stuid/stoken 信息不完整")
       return false
     }
-
-    if (!ltoken) {
-      const stokenCookie = [`stuid=${stuid}`, `stoken=${stoken}`, mid ? `mid=${mid}` : ""]
-        .filter(Boolean)
-        .join(";") + ";"
-      const ltokenRes = await this.getData("getLtoken", { cookies: stokenCookie }, false)
-      ltoken = ltokenRes?.data?.ltoken || ltokenRes?.data?.token?.token
+    if (!mid) {
+      await this.e.reply("绑定Stoken失败，缺少 mid 参数，请发送包含 mid 的完整 stoken")
+      return false
     }
 
-    if (!cookieToken) {
-      let cookies = `uid=${stuid}&stoken=${stoken}`
-      if (mid) cookies += `&mid=${mid}`
-      const ck = await this.getData("bbsGetCookie", { cookies }, false)
-      cookieToken = ck?.data?.cookie_token
-      if (!cookieToken && options.retryPost) {
-        const retry = await this.getData("bbsGetCookie", { cookies, method: "post" }, false)
-        cookieToken = retry?.data?.cookie_token
-      }
+    if (!String(ltoken || "").startsWith("v2_")) {
+      ltoken = await this.exchangeToken(stoken, mid, 2)
+    }
+    if (!String(cookieToken || "").startsWith("v2_")) {
+      cookieToken = await this.exchangeToken(stoken, mid, 4)
     }
 
     if (!ltoken || !cookieToken) {
@@ -91,7 +89,7 @@ export default class User {
       return false
     }
 
-    const cookie = `ltoken=${ltoken};ltuid=${stuid};cookie_token=${cookieToken};account_id=${stuid};`
+    const cookie = utils.buildCookieV2({ stuid, mid, ltoken, cookieToken })
     this.e.cookie = cookie
     this.e.cookies = [`stuid=${stuid}`, `stoken=${stoken}`, mid ? `mid=${mid}` : ""]
       .filter(Boolean)
@@ -146,27 +144,37 @@ export default class User {
 
   async bindStokenFromMessage(rawMessage) {
     const sk = await utils.getCookieMap(rawMessage.replace(/'|"/g, ""))
-    const stuid = sk.get("stuid") || sk.get("uid") || sk.get("ltuid")
-    const stoken = sk.get("stoken")
+    const stuid =
+      sk.get("stuid") ||
+      sk.get("uid") ||
+      sk.get("ltuid") ||
+      sk.get("account_id") ||
+      sk.get("ltuid_v2") ||
+      sk.get("account_id_v2")
+    const stoken = sk.get("stoken") || sk.get("stoken_v2")
+    const ltoken = sk.get("ltoken") || sk.get("ltoken_v2")
+    const mid = sk.get("mid") || sk.get("account_mid_v2") || sk.get("ltmid_v2")
     if (!stuid || !stoken) {
       await this.e.reply("绑定Stoken失败，缺少 stuid/stoken")
       return false
     }
 
-    return await this.saveCredential(
-      {
-        stuid,
-        stoken,
-        ltoken: sk.get("ltoken"),
-        mid: sk.get("mid"),
-      },
-      { retryPost: true },
-    )
+    return await this.saveCredential({
+      stuid,
+      stoken,
+      ltoken,
+      mid,
+    })
   }
 
   async bindLoginTicket(rawMessage) {
     const ckMap = await utils.getCookieMap(rawMessage.replace(/'|"/g, ""))
-    const loginUid = ckMap.get("login_uid") || ckMap.get("ltuid") || ckMap.get("account_id")
+    const loginUid =
+      ckMap.get("login_uid") ||
+      ckMap.get("ltuid") ||
+      ckMap.get("account_id") ||
+      ckMap.get("ltuid_v2") ||
+      ckMap.get("account_id_v2")
     const loginTicket = ckMap.get("login_ticket")
     if (!loginUid || !loginTicket) return false
 
@@ -183,38 +191,36 @@ export default class User {
       return true
     }
 
-    const stoken = res.data.list.find(item => item.name === "stoken")?.token || res.data.list[0]?.token
-    const ltoken = res.data.list.find(item => item.name === "ltoken")?.token || res.data.list[1]?.token
-    const mid = ckMap.get("mid")
-    await this.saveCredential({ stuid: loginUid, stoken, ltoken, mid }, { retryPost: true })
+    const stoken = res.data.list.find(item => item.name === "stoken" || item.name === "stoken_v2")?.token || res.data.list[0]?.token
+    const ltoken = res.data.list.find(item => item.name === "ltoken" || item.name === "ltoken_v2")?.token || res.data.list[1]?.token
+    const mid = ckMap.get("mid") || ckMap.get("account_mid_v2") || ckMap.get("ltmid_v2")
+    if (mid) {
+      await this.saveCredential({ stuid: loginUid, stoken, ltoken, mid })
+    } else {
+      await this.e.reply("绑定Stoken失败，缺少 mid 参数，请发送包含 mid 的完整 stoken")
+    }
     return true
   }
 
   async refreshCookie(account) {
     if (!account?.stuid || !account?.stoken) return false
-    if (!account.ltoken) {
-      const stokenCookie = [
-        `stuid=${account.stuid}`,
-        `stoken=${account.stoken}`,
-        account.mid ? `mid=${account.mid}` : "",
-      ]
-        .filter(Boolean)
-        .join(";") + ";"
-      const ltokenRes = await this.getData("getLtoken", { cookies: stokenCookie }, false)
-      account.ltoken = ltokenRes?.data?.ltoken || ltokenRes?.data?.token?.token
-    }
-    let cookies = `uid=${account.stuid}&stoken=${account.stoken}`
-    if (account.mid) cookies += `&mid=${account.mid}`
-    const data = { cookies }
-    if (String(account.uid)[0] > 5) data.method = "post"
-    const res = await this.getData("bbsGetCookie", data, false)
-    if (!res?.data?.cookie_token) return { error: res?.message || "接口返回为空" }
+    if (!account.mid) return { error: "缺少 mid 参数，请重新绑定 stoken" }
+
+    account.ltoken = (await this.exchangeToken(account.stoken, account.mid, 2)) || account.ltoken
+    const cookieToken = await this.exchangeToken(account.stoken, account.mid, 4)
+    if (!cookieToken) return { error: "接口返回为空" }
 
     return {
-      cookie: `ltoken=${account.ltoken};ltuid=${account.stuid};cookie_token=${res.data.cookie_token};account_id=${account.stuid};`,
+      cookie: utils.buildCookieV2({
+        stuid: account.stuid,
+        mid: account.mid,
+        ltoken: account.ltoken,
+        cookieToken,
+      }),
       stuid: account.stuid,
       stoken: account.stoken,
       ltoken: account.ltoken,
+      cookieToken,
       mid: account.mid || "",
       uid: account.uid,
     }

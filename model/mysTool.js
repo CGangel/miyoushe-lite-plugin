@@ -1,5 +1,6 @@
 const APP_VERSION = "2.70.1";
 const mhyVersion = "2.11.1";
+const passVersion = "2.44.0";
 const salt = "S9Hrn38d2b55PamfIR9BNA3Tx9sQTOem"; //k2
 const salt2 = "LyD1rXqMv2GJhnwdvCBjFOKGiKuLY3aO"; //x6
 const saltWeb = "sjdNFJB7XxyDWGIAk0eTV8AOCfMJmyEo";//lk2
@@ -237,11 +238,16 @@ const boards = {
 	zzz: {
 		forumid: 57,
 		name: "绝区零",
+		biz: 'nap_cn',
+		osbiz: 'nap_global',
 		url: "https://bbs.mihoyo.com/zzz/",
 		signUrl(data, type, api) {  //预留方法方便后续迭代
 			let dataUrl = {}
 			return dataUrl
 		},
+		getReferer() {
+			return ``
+		}
 	}
 }
 export default {
@@ -258,6 +264,6 @@ export default {
 	os_hk4_api, app_id,
 	hk4_api,hk4_sdk,
 	bbs_api, publicKey,
-	pass_api, passSalt,
+	pass_api, passSalt, passVersion,
 	boards
 }
